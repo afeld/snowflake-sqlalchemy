@@ -228,3 +228,54 @@ def test_connection_name_not_required():
 
     # connection_name should not be present if not specified
     assert "connection_name" not in opts
+
+
+def test_connection_name_without_credentials():
+    """Test that connection_name works without username/password.
+
+    When using connection_name, credentials can be omitted since they are
+    stored in the TOML configuration file referenced by connection_name.
+    """
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        host="testaccount",
+        query={"connection_name": "my_connection"},
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify connection_name is present
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
+
+    # Verify username and password are not required
+    assert "user" not in opts
+    assert "password" not in opts
+
+
+def test_connection_name_only():
+    """Test that connection_name can be the sole parameter.
+
+    When using connection_name, all connection details (including account,
+    credentials, etc.) come from the TOML configuration file.
+    """
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        query={"connection_name": "my_connection"},
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify connection_name is present and is the only meaningful parameter
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
+
+    # Only autocommit and connection_name should be set
+    assert opts["autocommit"] is False
+    assert "user" not in opts
+    assert "password" not in opts
+    assert "host" not in opts or opts.get("host") == ""
