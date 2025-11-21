@@ -167,3 +167,145 @@ def test_denormalize_quote_join():
     ]
     for ts in test_data:
         assert sfdialect._denormalize_quote_join(*ts[0]) == ts[1]
+
+
+def test_connection_name_via_url_query_parameter():
+    """Test that connection_name can be passed as a URL query parameter."""
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        username="testuser",
+        password="testpassword",
+        host="testaccount",
+        query={"connection_name": "my_connection"},
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
+
+
+def test_connection_name_with_other_parameters():
+    """Test that connection_name works alongside other connection parameters."""
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        username="testuser",
+        password="testpassword",
+        host="testaccount",
+        database="testdb",
+        query={
+            "connection_name": "my_connection",
+            "warehouse": "test_warehouse",
+            "role": "test_role",
+        },
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify all parameters are present
+    assert opts["connection_name"] == "my_connection"
+    assert opts["warehouse"] == "test_warehouse"
+    assert opts["role"] == "test_role"
+    assert opts["database"] == "testdb"
+
+
+def test_connection_name_not_required():
+    """Test that connection_name is optional and connections work without it."""
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        username="testuser",
+        password="testpassword",
+        host="testaccount",
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # connection_name should not be present if not specified
+    assert "connection_name" not in opts
+
+
+def test_connection_name_without_credentials():
+    """Test that connection_name works without username/password.
+
+    When using connection_name, credentials can be omitted since they are
+    stored in the TOML configuration file referenced by connection_name.
+    """
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        host="testaccount",
+        query={"connection_name": "my_connection"},
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify connection_name is present
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
+
+    # Verify username and password are not required
+    assert "user" not in opts
+    assert "password" not in opts
+
+
+def test_connection_name_only():
+    """Test that connection_name can be the sole parameter.
+
+    When using connection_name, all connection details (including account,
+    credentials, etc.) come from the TOML configuration file.
+    """
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        query={"connection_name": "my_connection"},
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify connection_name is present and is the only meaningful parameter
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
+
+    # Only autocommit and connection_name should be set
+    assert opts["autocommit"] is False
+    assert "user" not in opts
+    assert "password" not in opts
+    assert "host" not in opts or opts.get("host") == ""
+
+
+def test_connections_file_path_conversion():
+    """Test that connections_file_path is converted to Path object.
+
+    The Snowflake connector expects connections_file_path to be a
+    pathlib.Path object, not a string.
+    """
+    from pathlib import Path
+
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        query={
+            "connection_name": "my_connection",
+            "connections_file_path": "/path/to/connections.toml",
+        },
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify connections_file_path is converted to Path
+    assert "connections_file_path" in opts
+    assert isinstance(opts["connections_file_path"], Path)
+    assert str(opts["connections_file_path"]) == "/path/to/connections.toml"
+
+    # connection_name should also be present
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
