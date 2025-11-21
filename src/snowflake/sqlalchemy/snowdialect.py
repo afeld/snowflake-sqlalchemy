@@ -227,6 +227,13 @@ class SnowflakeDialect(default.DefaultDialect):
             parse_url_boolean(cache_column_metadata) if cache_column_metadata else False
         )
 
+        # Handle connections_file_path - convert string to Path if provided
+        if "connections_file_path" in query:
+            from pathlib import Path
+
+            connections_file_path = query.pop("connections_file_path")
+            opts["connections_file_path"] = Path(connections_file_path)
+
         # URL sets the query parameter values as strings, we need to cast to expected types when necessary
         for name, value in query.items():
             opts[name] = self.parse_query_param_type(name, value)

@@ -279,3 +279,33 @@ def test_connection_name_only():
     assert "user" not in opts
     assert "password" not in opts
     assert "host" not in opts or opts.get("host") == ""
+
+
+def test_connections_file_path_conversion():
+    """Test that connections_file_path is converted to Path object.
+
+    The Snowflake connector expects connections_file_path to be a
+    pathlib.Path object, not a string.
+    """
+    from pathlib import Path
+
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        query={
+            "connection_name": "my_connection",
+            "connections_file_path": "/path/to/connections.toml",
+        },
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify connections_file_path is converted to Path
+    assert "connections_file_path" in opts
+    assert isinstance(opts["connections_file_path"], Path)
+    assert str(opts["connections_file_path"]) == "/path/to/connections.toml"
+
+    # connection_name should also be present
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
