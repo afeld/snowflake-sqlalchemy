@@ -167,3 +167,64 @@ def test_denormalize_quote_join():
     ]
     for ts in test_data:
         assert sfdialect._denormalize_quote_join(*ts[0]) == ts[1]
+
+
+def test_connection_name_via_url_query_parameter():
+    """Test that connection_name can be passed as a URL query parameter."""
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        username="testuser",
+        password="testpassword",
+        host="testaccount",
+        query={"connection_name": "my_connection"},
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    assert "connection_name" in opts
+    assert opts["connection_name"] == "my_connection"
+
+
+def test_connection_name_with_other_parameters():
+    """Test that connection_name works alongside other connection parameters."""
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        username="testuser",
+        password="testpassword",
+        host="testaccount",
+        database="testdb",
+        query={
+            "connection_name": "my_connection",
+            "warehouse": "test_warehouse",
+            "role": "test_role",
+        },
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # Verify all parameters are present
+    assert opts["connection_name"] == "my_connection"
+    assert opts["warehouse"] == "test_warehouse"
+    assert opts["role"] == "test_role"
+    assert opts["database"] == "testdb"
+
+
+def test_connection_name_not_required():
+    """Test that connection_name is optional and connections work without it."""
+    sfdialect = base.dialect()
+
+    url = URL.create(
+        "snowflake",
+        username="testuser",
+        password="testpassword",
+        host="testaccount",
+    )
+
+    _, opts = sfdialect.create_connect_args(url)
+
+    # connection_name should not be present if not specified
+    assert "connection_name" not in opts or opts.get("connection_name") is None
