@@ -227,4 +227,4 @@ def test_connection_name_not_required():
     _, opts = sfdialect.create_connect_args(url)
 
     # connection_name should not be present if not specified
-    assert "connection_name" not in opts or opts.get("connection_name") is None
+    assert "connection_name" not in opts
